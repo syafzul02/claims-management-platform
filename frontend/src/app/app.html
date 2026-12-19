@@ -1,0 +1,65 @@
+@if (api.user(); as user) {
+  <header class="header">
+    <div>
+      <strong>Claims Management</strong>
+      <small>Insurance claims platform</small>
+    </div>
+
+    <div class="user-info">
+      <span>{{ user.email }}</span>
+      <button (click)="logout()">Logout</button>
+    </div>
+  </header>
+
+  <app-claims-portal></app-claims-portal>
+} @else {
+  <div class="login-page">
+    <div class="login-card">
+      <div class="brand">
+        <div class="brand-icon">CM</div>
+        <span>Claims Management</span>
+      </div>
+
+      <h1>Welcome back</h1>
+
+      <p class="subtitle">Sign in to access your claims portal.</p>
+
+      <form (ngSubmit)="login()" #loginForm="ngForm">
+        <label for="email">Email address</label>
+
+        <input
+          id="email"
+          type="email"
+          name="email"
+          [(ngModel)]="email"
+          placeholder="name@example.com"
+          autocomplete="username"
+          required
+          email
+        />
+
+        <label for="password">Password</label>
+
+        <input
+          id="password"
+          type="password"
+          name="password"
+          [(ngModel)]="password"
+          placeholder="Enter your password"
+          autocomplete="current-password"
+          required
+        />
+
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
+
+        <button type="submit" [disabled]="loading() || loginForm.invalid">
+          {{ loading() ? 'Signing in...' : 'Sign in' }}
+        </button>
+      </form>
+    </div>
+
+    <p class="footer">Insurance Claims Management Platform</p>
+  </div>
+}
