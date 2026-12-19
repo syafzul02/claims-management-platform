@@ -1,16 +1,15 @@
 package com.example.claims.claim.controller;
 
-import com.example.claims.claim.dto.ClaimResponse;
+import com.example.claims.claim.dto.*;
 import com.example.claims.claim.service.ClaimService;
-import com.example.claims.claim.dto.ApproveClaimRequest;
-import com.example.claims.claim.dto.RejectClaimRequest;
 
+import jakarta.validation.Valid;
+
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
-
-import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/staff/claims")
@@ -18,73 +17,102 @@ public class StaffClaimController {
 
     private final ClaimService claimService;
 
-    // Temporary officer identity for local testing.
-    private static final String DEMO_OFFICER =
-            "officer@example.com";
-
     public StaffClaimController(ClaimService claimService) {
         this.claimService = claimService;
     }
 
-    // Retrieve all claims.
     @GetMapping
     public List<ClaimResponse> getAllClaims() {
         return claimService.getAllClaims();
     }
 
-    // Retrieve an individual claim for review.
     @GetMapping("/{id}")
-    public ClaimResponse getClaim(@PathVariable UUID id) {
+    public ClaimResponse getClaim(
+            @PathVariable UUID id
+    ) {
+
         return claimService.getStaffClaim(id);
     }
 
-    // Pick up a submitted claim.
     @PostMapping("/{id}/assign")
-    public ClaimResponse assignClaim(@PathVariable UUID id) {
+    public ClaimResponse assignClaim(
+            @PathVariable UUID id,
+            Authentication authentication
+    ) {
 
         return claimService.assignClaim(
                 id,
-                DEMO_OFFICER
+                authentication.getName()
         );
     }
 
-    // Approve a claim.
     @PostMapping("/{id}/approve")
     public ClaimResponse approveClaim(
             @PathVariable UUID id,
-            @Valid @RequestBody ApproveClaimRequest request
+            @Valid @RequestBody ApproveClaimRequest request,
+            Authentication authentication
     ) {
 
         return claimService.approveClaim(
                 id,
-                DEMO_OFFICER,
+                authentication.getName(),
                 request.approvedAmount()
         );
     }
 
-    // Reject a claim.
     @PostMapping("/{id}/reject")
     public ClaimResponse rejectClaim(
             @PathVariable UUID id,
-            @Valid @RequestBody RejectClaimRequest request
+            @Valid @RequestBody RejectClaimRequest request,
+            Authentication authentication
     ) {
 
         return claimService.rejectClaim(
                 id,
-                DEMO_OFFICER,
+                authentication.getName(),
                 request.reason()
         );
     }
 
-    // Settle an approved claim.
     @PostMapping("/{id}/settle")
     public ClaimResponse settleClaim(
-            @PathVariable UUID id
+            @PathVariable UUID id,
+            Authentication authentication
     ) {
 
         return claimService.settleClaim(
                 id,
-                DEMO_OFFICER
+                authentication.getName()
         );
+    }
+
+    @PostMapping("/{id}/information-requests")
+    public InformationRequestResponse requestInformation(
+            @PathVariable UUID id,
+            @Valid @RequestBody InformationTextRequest request,
+            Authentication authentication
+    ) {
+
+        return claimService.requestInformation(
+                id,
+                authentication.getName(),
+                request.text()
+        );
+    }
+
+    @GetMapping("/{id}/information-requests")
+    public List<InformationRequestResponse> getInformationRequests(
+            @PathVariable UUID id
+    ) {
+
+        return claimService.getStaffInformationRequests(id);
+    }
+
+    @GetMapping("/{id}/history")
+    public List<ClaimHistoryResponse> getClaimHistory(
+            @PathVariable UUID id
+    ) {
+
+        return claimService.getStaffClaimHistory(id);
     }
 }

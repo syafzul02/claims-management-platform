@@ -174,6 +174,29 @@ public class Claim {
         this.status = ClaimStatus.SETTLED;
     }
     
+    // Request more information from the claimant.
+    public void requestInformation() {
+
+        if (status != ClaimStatus.UNDER_REVIEW) {
+            throw new IllegalStateException(
+                    "Only claims under review can request information"
+            );
+        }
+
+        this.status = ClaimStatus.AWAITING_INFORMATION;
+    }
+
+    // Resume assessment when the claimant responds.
+    public void receiveInformation() {
+
+        if (status != ClaimStatus.AWAITING_INFORMATION) {
+            throw new IllegalStateException(
+                    "Claim is not awaiting information"
+            );
+        }
+
+        this.status = ClaimStatus.UNDER_REVIEW;
+    }
     // Getters
 
     public UUID getId() {

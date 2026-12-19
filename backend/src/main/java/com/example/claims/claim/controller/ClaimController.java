@@ -1,12 +1,12 @@
 package com.example.claims.claim.controller;
 
-import com.example.claims.claim.dto.ClaimResponse;
-import com.example.claims.claim.dto.CreateClaimRequest;
+import com.example.claims.claim.dto.*;
 import com.example.claims.claim.service.ClaimService;
 
 import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
@@ -19,24 +19,19 @@ public class ClaimController {
 
     private final ClaimService claimService;
 
-    // Temporary server-side identity for local testing.
-    // Replace this with authenticated user identity later.
-    private static final String DEMO_CLAIMANT =
-            "claimant@example.com";
-
     public ClaimController(ClaimService claimService) {
         this.claimService = claimService;
     }
 
-    // POST: Submit a new claim.
     @PostMapping
     public ResponseEntity<ClaimResponse> submitClaim(
-            @Valid @RequestBody CreateClaimRequest request
+            @Valid @RequestBody CreateClaimRequest request,
+            Authentication authentication
     ) {
 
         ClaimResponse response = claimService.submitClaim(
                 request,
-                DEMO_CLAIMANT
+                authentication.getName()
         );
 
         return ResponseEntity
@@ -44,15 +39,65 @@ public class ClaimController {
                 .body(response);
     }
 
-    // GET: Retrieve the claimant's submitted claims.
     @GetMapping("/my")
-    public List<ClaimResponse> getMyClaims() {
-        return claimService.getMyClaims(DEMO_CLAIMANT);
+    public List<ClaimResponse> getMyClaims(
+            Authentication authentication
+    ) {
+
+        return claimService.getMyClaims(
+                authentication.getName()
+        );
     }
 
-    // GET: Retrieve an individual claim.
     @GetMapping("/{id}")
-    public ClaimResponse getClaim(@PathVariable UUID id) {
-        return claimService.getClaim(id, DEMO_CLAIMANT);
+    public ClaimResponse getClaim(
+            @PathVariable UUID id,
+            Authentication authentication
+    ) {
+
+        return claimService.getClaim(
+                id,
+                authentication.getName()
+        );
+    }
+
+    @GetMapping("/{id}/information-requests")
+    public List<InformationRequestResponse> getInformationRequests(
+            @PathVariable UUID id,
+            Authentication authentication
+    ) {
+
+        return claimService.getMyInformationRequests(
+                id,
+                authentication.getName()
+        );
+    }
+
+    @PostMapping("/{id}/information-requests/{requestId}/respond")
+    public InformationRequestResponse respondToInformation(
+            @PathVariable UUID id,
+            @PathVariable UUID requestId,
+            @Valid @RequestBody InformationTextRequest request,
+            Authentication authentication
+    ) {
+
+        return claimService.respondToInformation(
+                id,
+                requestId,
+                authentication.getName(),
+                request.text()
+        );
+    }
+
+    @GetMapping("/{id}/history")
+    public List<ClaimHistoryResponse> getClaimHistory(
+            @PathVariable UUID id,
+            Authentication authentication
+    ) {
+
+        return claimService.getMyClaimHistory(
+                id,
+                authentication.getName()
+        );
     }
 }
