@@ -31,3 +31,16 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Local H2 database files
+/backend/data/
+*.mv.db
+*.trace.db
+
+# Backend build output
+/backend/target/
+
+# Environment files
+.env
+.env.*
+!.env.example
