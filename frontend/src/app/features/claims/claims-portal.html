@@ -1,0 +1,284 @@
+<main class="portal">
+  <div class="page-heading">
+    <div>
+      <h1>
+        {{ isStaff() ? 'Staff Dashboard' : 'My Claims' }}
+      </h1>
+
+      <p>
+        {{
+          isStaff()
+            ? 'Monitor team workload and manage insurance claims.'
+            : 'Submit and track your insurance claims.'
+        }}
+      </p>
+    </div>
+
+    @if (!isStaff()) {
+      <button class="primary-button" (click)="showForm.set(!showForm())">
+        {{ showForm() ? 'Cancel' : '+ Submit Claim' }}
+      </button>
+    }
+  </div>
+
+  @if (error()) {
+    <div class="alert error-alert" role="alert">
+      {{ error() }}
+    </div>
+  }
+
+  @if (success()) {
+    <div class="alert success-alert" role="status">
+      {{ success() }}
+    </div>
+  }
+
+  <!-- Staff dashboard metrics -->
+
+  @if (summary(); as metrics) {
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <span>Outstanding claims</span>
+        <strong>{{ metrics.outstandingClaims }}</strong>
+      </div>
+
+      <div class="metric-card">
+        <span>Unassigned claims</span>
+        <strong>{{ metrics.unassignedClaims }}</strong>
+      </div>
+
+      <div class="metric-card">
+        <span>Awaiting information</span>
+        <strong>
+          {{ metrics.statusCounts.AWAITING_INFORMATION }}
+        </strong>
+      </div>
+
+      <div class="metric-card">
+        <span>Settled this month</span>
+        <strong>{{ metrics.settledThisMonth }}</strong>
+      </div>
+    </div>
+
+    <div class="summary-grid">
+      <section class="panel">
+        <h2>Outstanding liability by currency</h2>
+
+        @for (item of liabilities(); track item[0]) {
+          <div class="summary-row">
+            <span>{{ item[0] }}</span>
+
+            <strong>
+              {{ item[1] | currency: item[0] : 'code' }}
+            </strong>
+          </div>
+        } @empty {
+          <p class="muted">No outstanding liability.</p>
+        }
+      </section>
+
+      <section class="panel">
+        <h2>Team workload</h2>
+
+        @for (item of officerWorkload(); track item[0]) {
+          <div class="summary-row">
+            <span>{{ item[0] }}</span>
+            <strong>{{ item[1] }} active</strong>
+          </div>
+        } @empty {
+          <p class="muted">No active assignments.</p>
+        }
+      </section>
+    </div>
+  }
+
+  <!-- Claim submission form -->
+
+  @if (showForm() && !isStaff()) {
+    <section class="panel form-panel">
+      <h2>Submit new claim</h2>
+
+      <form (ngSubmit)="submitClaim()" #claimForm="ngForm">
+        <div class="form-grid">
+          <label>
+            Claim type
+            <select name="type" [(ngModel)]="form.type">
+              <option value="MOTOR">Motor</option>
+              <option value="PROPERTY">Property</option>
+            </select>
+          </label>
+
+          <label>
+            Incident date
+            <input
+              type="date"
+              name="incidentDate"
+              [(ngModel)]="form.incidentDate"
+              [max]="maxDate"
+              required
+            />
+          </label>
+
+          <label>
+            Market code
+            <input
+              name="market"
+              [(ngModel)]="form.market"
+              pattern="[A-Z]{2}"
+              maxlength="2"
+              required
+            />
+          </label>
+
+          <label>
+            Currency code
+            <input
+              name="currency"
+              [(ngModel)]="form.currency"
+              pattern="[A-Z]{3}"
+              maxlength="3"
+              required
+            />
+          </label>
+
+          <label>
+            Claimed amount
+            <input
+              type="number"
+              name="claimedAmount"
+              [(ngModel)]="form.claimedAmount"
+              min="0.01"
+              step="0.01"
+              required
+            />
+          </label>
+
+          <label class="full-width">
+            Incident description
+            <textarea
+              name="description"
+              [(ngModel)]="form.description"
+              maxlength="2000"
+              rows="4"
+              required
+            ></textarea>
+          </label>
+        </div>
+
+        <button class="primary-button" type="submit" [disabled]="claimForm.invalid || submitting()">
+          {{ submitting() ? 'Submitting...' : 'Submit Claim' }}
+        </button>
+      </form>
+    </section>
+  }
+
+  <!-- Shared claims table -->
+
+  <section class="panel">
+    <div class="table-heading">
+      <h2>
+        {{ isStaff() ? 'Claims Queue' : 'Submitted Claims' }}
+      </h2>
+
+      <div class="table-tools">
+        <select
+          aria-label="Filter claims by status"
+          [ngModel]="statusFilter()"
+          (ngModelChange)="statusFilter.set($event)"
+        >
+          <option value="ALL">All statuses</option>
+          <option value="SUBMITTED">Submitted</option>
+          <option value="UNDER_REVIEW">Under review</option>
+          <option value="AWAITING_INFORMATION">Awaiting information</option>
+          <option value="APPROVED">Approved</option>
+          <option value="REJECTED">Rejected</option>
+          <option value="SETTLED">Settled</option>
+        </select>
+
+        <button class="secondary-button" (click)="refresh()">Refresh</button>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <p class="muted">Loading claims...</p>
+    } @else {
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Claim number</th>
+              <th>Type</th>
+              <th>Incident date</th>
+              <th>Claimed amount</th>
+              <th>Status</th>
+              @if (isStaff()) {
+                <th>Assigned officer</th>
+              }
+
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (claim of filteredClaims(); track claim.id) {
+              <tr>
+                <td [title]="claim.claimNumber">
+                  {{ claim.claimNumber.slice(0, 16) }}
+                </td>
+
+                <td>{{ claim.type }}</td>
+
+                <td>{{ claim.incidentDate | date: 'mediumDate' : 'UTC' }}</td>
+
+                <td>
+                  {{ claim.claimedAmount | currency: claim.currency : 'code' }}
+                </td>
+
+                <td>
+                  <span class="status-badge" [class]="'status-badge ' + claim.status">
+                    {{ formatStatus(claim.status) }}
+                  </span>
+                </td>
+
+                @if (isStaff()) {
+                  <td>
+                    {{ claim.assignedOfficerEmail || 'Unassigned' }}
+                  </td>
+                }
+
+                <td>
+                  <div class="table-tools">
+                    <button class="secondary-button small" (click)="selectedClaimId.set(claim.id)">
+                      View
+                    </button>
+
+                    @if (isStaff() && claim.status === 'SUBMITTED') {
+                      <button
+                        class="primary-button small"
+                        [disabled]="assigningId() === claim.id"
+                        (click)="assignClaim(claim.id)"
+                      >
+                        {{ assigningId() === claim.id ? 'Assigning...' : 'Pick Up' }}
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="isStaff() ? 7 : 6">No claims found.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+  @if (selectedClaimId(); as claimId) {
+    <app-claim-details
+      [claimId]="claimId"
+      (closed)="selectedClaimId.set(null)"
+      (updated)="refresh()"
+    ></app-claim-details>
+  }
+</main>

@@ -1,0 +1,220 @@
+<div class="overlay" (click)="closed.emit()"></div>
+
+<aside class="details-panel" role="dialog" aria-modal="true" aria-labelledby="details-title">
+  <div class="panel-header">
+    <div>
+      <h2 id="details-title">Claim Details</h2>
+
+      @if (claim(); as item) {
+        <p class="reference">{{ item.claimNumber }}</p>
+      }
+    </div>
+
+    <button class="close-button" aria-label="Close claim details" (click)="closed.emit()">×</button>
+  </div>
+
+  @if (error()) {
+    <div class="alert error-alert" role="alert">
+      {{ error() }}
+    </div>
+  }
+
+  @if (success()) {
+    <div class="alert success-alert" role="status">
+      {{ success() }}
+    </div>
+  }
+
+  @if (loading()) {
+    <p>Loading claim details...</p>
+  } @else if (claim(); as item) {
+    <section class="section">
+      <div class="status">
+        {{ formatStatus(item.status) }}
+      </div>
+
+      <div class="details-grid">
+        <div>
+          <label>Claim type</label>
+          <strong>{{ item.type }}</strong>
+        </div>
+
+        <div>
+          <label>Incident date</label>
+          <strong>{{ item.incidentDate | date: 'mediumDate' : 'UTC' }}</strong>
+        </div>
+
+        <div>
+          <label>Market</label>
+          <strong>{{ item.market }}</strong>
+        </div>
+
+        <div>
+          <label>Assigned officer</label>
+          <strong>{{ item.assignedOfficerEmail || 'Unassigned' }}</strong>
+        </div>
+
+        <div>
+          <label>Claimed amount</label>
+          <strong>
+            {{ item.claimedAmount | currency: item.currency : 'code' }}
+          </strong>
+        </div>
+
+        <div>
+          <label>Approved amount</label>
+          <strong>
+            {{
+              item.approvedAmount === null
+                ? 'Pending'
+                : (item.approvedAmount | currency: item.currency : 'code')
+            }}
+          </strong>
+        </div>
+
+        <div>
+          <label>Settled amount</label>
+          <strong>
+            {{
+              item.settledAmount === null
+                ? 'Not settled'
+                : (item.settledAmount | currency: item.currency : 'code')
+            }}
+          </strong>
+        </div>
+      </div>
+
+      <label>Incident description</label>
+
+      <p>{{ item.description }}</p>
+
+      @if (item.rejectionReason) {
+        <div class="alert error-alert">
+          <strong>Rejection reason</strong>
+          <p>{{ item.rejectionReason }}</p>
+        </div>
+      }
+    </section>
+
+    <!-- Officer assessment actions -->
+
+    @if (isAssignedOfficer() && item.status === 'UNDER_REVIEW') {
+      <section class="section">
+        <h3>Claim assessment</h3>
+
+        <label>Approved amount ({{ item.currency }})</label>
+
+        <input
+          type="number"
+          [(ngModel)]="approvedAmount"
+          min="0.01"
+          [max]="item.claimedAmount"
+          step="0.01"
+        />
+
+        <button class="approve" [disabled]="busy()" (click)="approve()">Approve claim</button>
+
+        <label>Request additional information</label>
+
+        <textarea
+          [(ngModel)]="question"
+          maxlength="2000"
+          rows="3"
+          placeholder="Enter a question for the claimant"
+        ></textarea>
+
+        <button
+          class="secondary-button"
+          [disabled]="busy() || !question.trim()"
+          (click)="requestInformation()"
+        >
+          Request information
+        </button>
+
+        <label>Rejection reason</label>
+
+        <textarea
+          [(ngModel)]="rejectionReason"
+          maxlength="1000"
+          rows="3"
+          placeholder="Enter the reason for rejection"
+        ></textarea>
+
+        <button class="reject" [disabled]="busy() || !rejectionReason.trim()" (click)="reject()">
+          Reject claim
+        </button>
+      </section>
+    }
+
+    @if (isAssignedOfficer() && item.status === 'APPROVED') {
+      <section class="section">
+        <h3>Settlement</h3>
+
+        <p>Record the full approved settlement amount.</p>
+
+        <button class="approve" [disabled]="busy()" (click)="settle()">Record settlement</button>
+      </section>
+    }
+
+    <!-- Claimant and staff communication -->
+
+    <section class="section">
+      <h3>Additional information</h3>
+
+      @for (request of requests(); track request.id) {
+        <div class="information-card">
+          <label>Officer's question</label>
+
+          <p>{{ request.question }}</p>
+
+          @if (request.response) {
+            <label>Claimant's response</label>
+
+            <p>{{ request.response }}</p>
+
+            <small>
+              {{ request.respondedAt | date: 'medium' }}
+            </small>
+          } @else if (!isStaff() && item.status === 'AWAITING_INFORMATION') {
+            <textarea
+              [(ngModel)]="responses[request.id]"
+              maxlength="2000"
+              rows="3"
+              placeholder="Enter your response"
+            ></textarea>
+
+            <button
+              class="primary-button"
+              [disabled]="busy() || !responses[request.id]?.trim()"
+              (click)="respond(request.id)"
+            >
+              Submit response
+            </button>
+          } @else {
+            <small>Awaiting claimant response.</small>
+          }
+        </div>
+      } @empty {
+        <p class="muted">No information requests.</p>
+      }
+    </section>
+
+    <!-- Audit trail -->
+
+    <section class="section">
+      <h3>Claim history</h3>
+
+      @for (event of history(); track event.id) {
+        <div class="history-item">
+          <strong>{{ formatStatus(event.newStatus) }}</strong>
+
+          <p>{{ event.changedBy }}</p>
+
+          <small>{{ event.changedAt | date: 'medium' }}</small>
+        </div>
+      } @empty {
+        <p class="muted">No historical records available.</p>
+      }
+    </section>
+  }
+</aside>
